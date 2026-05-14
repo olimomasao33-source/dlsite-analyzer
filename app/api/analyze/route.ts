@@ -59,6 +59,10 @@ export async function POST(request: NextRequest) {
           role: "user",
           content: buildUserPrompt(body.works),
         },
+        {
+          role: "assistant",
+          content: "{",
+        },
       ],
     });
 
@@ -67,9 +71,7 @@ export async function POST(request: NextRequest) {
       throw new Error("Unexpected response type from API");
     }
 
-    const jsonMatch = content.text.match(/\{[\s\S]*\}/);
-    if (!jsonMatch) throw new Error("APIレスポンスからJSONを抽出できませんでした");
-    const analysisResult = JSON.parse(jsonMatch[0]) as AnalysisResult;
+    const analysisResult = JSON.parse("{" + content.text) as AnalysisResult;
 
     return Response.json({ success: true, data: analysisResult });
   } catch (error) {
