@@ -2,27 +2,53 @@ import Anthropic from "@anthropic-ai/sdk";
 import type { NextRequest } from "next/server";
 import type { AnalyzeRequest, AnalysisResult } from "@/types";
 
+export const dynamic = "force-dynamic";
+
 const client = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
 });
 
 const SYSTEM_PROMPT = `あなたは同人コンテンツの売上データを分析する専門家です。
-クリエイターの作品データを分析し、次回作に向けた具体的な仮説を提供します。
+クリエイターの作品データを分析し、次回作に向けた具体的な仮説を提供します。`;
 
-必ず以下のJSON形式のみで返答してください（余分なテキスト不要）:
-{
-  "strongTags": ["タグ1", "タグ2"],
-  "weakTags": ["タグ1"],
-  "priceAnalysis": "価格帯の分析テキスト",
-  "platformInsights": "プラットフォームの気づきテキスト",
-  "hypothesis": "次回作の仮説テキスト"
-}
-
-- strongTags: 最大5つ（売上への貢献度が高いタグ）
-- weakTags: 最大3つ（未活用または弱いタグ）
-- priceAnalysis: 2〜3文
-- platformInsights: 1〜2文
-- hypothesis: 具体的に1〜2文`;
+const ANALYSIS_TOOL: Anthropic.Tool = {
+  name: "provide_analysis",
+  description: "売上データの分析結果を構造化して提供する",
+  input_schema: {
+    type: "object" as const,
+    properties: {
+      strongTags: {
+        type: "array",
+        items: { type: "string" },
+        description: "売上への貢献度が高いタグ（最大5つ）",
+      },
+      weakTags: {
+        type: "array",
+        items: { type: "string" },
+        description: "未活用または弱いタグ（最大3つ）",
+      },
+      priceAnalysis: {
+        type: "string",
+        description: "価格帯の分析（2〜3文）",
+      },
+      platformInsights: {
+        type: "string",
+        description: "プラットフォームの気づき（1〜2文）",
+      },
+      hypothesis: {
+        type: "string",
+        description: "次回作の具体的な仮説（1〜2文）",
+      },
+    },
+    required: [
+      "strongTags",
+      "weakTags",
+      "priceAnalysis",
+      "platformInsights",
+      "hypothesis",
+    ],
+  },
+};
 
 function buildUserPrompt(works: AnalyzeRequest["works"]): string {
   const worksText = works
@@ -51,27 +77,25 @@ export async function POST(request: NextRequest) {
     }
 
     const message = await client.messages.create({
-      model: "claude-sonnet-4-20250514",
+      model: "claude-sonnet-4-6",
       max_tokens: 1024,
       system: SYSTEM_PROMPT,
+      tools: [ANALYSIS_TOOL],
+      tool_choice: { type: "tool", name: "provide_analysis" },
       messages: [
         {
           role: "user",
           content: buildUserPrompt(body.works),
         },
-        {
-          role: "assistant",
-          content: "{",
-        },
       ],
     });
 
-    const content = message.content[0];
-    if (content.type !== "text") {
-      throw new Error("Unexpected response type from API");
+    const toolUse = message.content.find((c) => c.type === "tool_use");
+    if (!toolUse || toolUse.type !== "tool_use") {
+      throw new Error("分析ツールの呼び出しに失敗しました");
     }
 
-    const analysisResult = JSON.parse("{" + content.text) as AnalysisResult;
+    const analysisResult = toolUse.input as AnalysisResult;
 
     return Response.json({ success: true, data: analysisResult });
   } catch (error) {
