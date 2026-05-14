@@ -67,8 +67,9 @@ export async function POST(request: NextRequest) {
       throw new Error("Unexpected response type from API");
     }
 
-    const rawText = content.text.replace(/^```(?:json)?\n?/, "").replace(/\n?```$/, "").trim();
-    const analysisResult = JSON.parse(rawText) as AnalysisResult;
+    const jsonMatch = content.text.match(/\{[\s\S]*\}/);
+    if (!jsonMatch) throw new Error("APIレスポンスからJSONを抽出できませんでした");
+    const analysisResult = JSON.parse(jsonMatch[0]) as AnalysisResult;
 
     return Response.json({ success: true, data: analysisResult });
   } catch (error) {
