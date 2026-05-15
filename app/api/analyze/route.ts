@@ -8,8 +8,34 @@ const client = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
 });
 
-const SYSTEM_PROMPT = `あなたは同人コンテンツの売上データを分析する専門家です。
-クリエイターの作品データを分析し、次回作に向けた具体的な仮説を提供します。`;
+const DLSITE_TRENDS = `
+【DLsite 2025年人気ジャンル・トレンドデータ】
+音声作品トップジャンル（販売数順）:
+1. バイノーラル/立体音響ASMR（耳かき・囁き・環境音）
+2. シチュエーションボイス（彼氏彼女系・日常密着）
+3. 催眠音声（服従・洗脳系）
+4. オナサポ（実用系・指示あり）
+5. NTR/寝取られ（夫婦・カップル設定）
+6. 孕ませ・子作り
+7. 調教・奴隷
+8. おねショタ（年上女性×少年）
+
+価格帯別傾向:
+- 330〜550円: 入門層・試し買い。販売数は多いが単価低
+- 660〜880円: 最も販売数と収益のバランスが良いゾーン
+- 1,100〜1,320円: コア層向け。長尺・高品質に需要
+- 1,650円以上: ニッチ特化・シリーズ物のみ成立
+
+伸びているフォーマット:
+- 長尺（60分以上）: リピート再生・睡眠用需要
+- シリーズ化: ファン固定化・次作購入率向上
+- 複合タグ: 単一より「ASMR×催眠」「耳かき×彼女」等の組み合わせが強い
+`;
+
+const SYSTEM_PROMPT = `あなたはDLsite同人コンテンツの売上データ分析と次回作企画の専門家です。
+クリエイターの実績データとDLsiteのトレンドを組み合わせて、ChatGPTにはできない具体的な分析と企画を提供します。
+
+${DLSITE_TRENDS}`;
 
 const ANALYSIS_TOOL: Anthropic.Tool = {
   name: "provide_analysis",
@@ -37,7 +63,11 @@ const ANALYSIS_TOOL: Anthropic.Tool = {
       },
       hypothesis: {
         type: "string",
-        description: "次回作の具体的な仮説（1〜2文）",
+        description: "次回作の具体的な仮説（DLsiteトレンドを踏まえて1〜2文）",
+      },
+      synopsis: {
+        type: "string",
+        description: "次回作のタイトル案とあらすじ（タイトル1案＋あらすじ2〜3文。DLsite人気ジャンルと自分の強みタグを掛け合わせた具体的な内容）",
       },
     },
     required: [
@@ -46,6 +76,7 @@ const ANALYSIS_TOOL: Anthropic.Tool = {
       "priceAnalysis",
       "platformInsights",
       "hypothesis",
+      "synopsis",
     ],
   },
 };

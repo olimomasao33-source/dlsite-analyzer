@@ -63,6 +63,15 @@ export function AnalysisResultView({ result }: AnalysisResultProps) {
           {result.hypothesis}
         </p>
       </div>
+
+      <div className="bg-rose-50 border border-rose-200 rounded-lg p-4">
+        <h3 className="font-semibold text-rose-800 mb-2">
+          次回作タイトル案・あらすじ
+        </h3>
+        <p className="text-sm text-rose-700 whitespace-pre-wrap">
+          {result.synopsis}
+        </p>
+      </div>
     </div>
   );
 }

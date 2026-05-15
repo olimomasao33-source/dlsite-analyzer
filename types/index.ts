@@ -15,6 +15,7 @@ export interface AnalysisResult {
   priceAnalysis: string;
   platformInsights: string;
   hypothesis: string;
+  synopsis: string;
 }
 
 export interface AnalyzeRequest {
