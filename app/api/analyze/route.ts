@@ -4,6 +4,22 @@ import type { AnalyzeRequest, AnalysisResult } from "@/types";
 
 export const dynamic = "force-dynamic";
 
+const RATE_LIMIT = 5;
+const WINDOW_MS = 60 * 60 * 1000; // 1時間
+const rateLimitMap = new Map<string, { count: number; resetAt: number }>();
+
+function checkRateLimit(ip: string): boolean {
+  const now = Date.now();
+  const record = rateLimitMap.get(ip);
+  if (!record || now > record.resetAt) {
+    rateLimitMap.set(ip, { count: 1, resetAt: now + WINDOW_MS });
+    return true;
+  }
+  if (record.count >= RATE_LIMIT) return false;
+  record.count++;
+  return true;
+}
+
 const client = new Anthropic({
   apiKey: process.env.ANTHROPIC_API_KEY,
 });
@@ -98,6 +114,14 @@ function buildUserPrompt(works: AnalyzeRequest["works"]): string {
 
 export async function POST(request: NextRequest) {
   try {
+    const ip = request.headers.get("x-forwarded-for")?.split(",")[0] ?? "unknown";
+    if (!checkRateLimit(ip)) {
+      return Response.json(
+        { success: false, error: "1時間あたりの利用上限（5回）に達しました。しばらく待ってから再試行してください。" },
+        { status: 429 }
+      );
+    }
+
     const body = (await request.json()) as AnalyzeRequest;
 
     if (!body.works || body.works.length === 0) {
